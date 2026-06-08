@@ -1,0 +1,6 @@
+{
+  "name": "Volten Expert",
+  "description": "Interactive business plan companion, educational presentation, and AI-powered expert assistant for Volten International products.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
