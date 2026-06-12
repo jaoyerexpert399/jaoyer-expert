@@ -1,24 +1,21 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.LuxuryGold
+import com.example.util.AppLanguage
+import com.example.util.TranslationHelper
 import com.example.viewmodel.VoltenTab
 import com.example.viewmodel.VoltenViewModel
 
@@ -29,6 +26,8 @@ fun MainDashboard(
     modifier: Modifier = Modifier
 ) {
     val currentTab by viewModel.currentTab.collectAsState()
+    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
+    var showLangMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -60,7 +59,7 @@ fun MainDashboard(
 
                         Column(horizontalAlignment = Alignment.Start) {
                             Text(
-                                text = "VOLTEN EXPERT",
+                                text = TranslationHelper.translate("app_title", selectedLanguage),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.5).sp
@@ -68,7 +67,7 @@ fun MainDashboard(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Laos Market • Active",
+                                text = TranslationHelper.translate("laos_market", selectedLanguage),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -80,14 +79,68 @@ fun MainDashboard(
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 actions = {
+                    // Quick Language Dropper Button with flag indicator
+                    Box(modifier = Modifier.padding(end = 4.dp)) {
+                        IconButton(
+                            onClick = { showLangMenu = true },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .testTag("language_selector_toggle")
+                        ) {
+                            val flag = when (selectedLanguage) {
+                                AppLanguage.LAO -> "🇱🇦"
+                                AppLanguage.ENGLISH -> "🇺🇸"
+                                AppLanguage.THAI -> "🇹🇭"
+                            }
+                            Text(text = flag, fontSize = 20.sp)
+                        }
+
+                        DropdownMenu(
+                            expanded = showLangMenu,
+                            onDismissRequest = { showLangMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                leadingIcon = { Text("🇱🇦") },
+                                text = { Text("ພາສາລາວ (Lao)", fontWeight = FontWeight.Bold) },
+                                onClick = {
+                                    viewModel.selectLanguage(AppLanguage.LAO)
+                                    showLangMenu = false
+                                },
+                                modifier = Modifier.testTag("lang_select_lao")
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Text("🇺🇸") },
+                                text = { Text("English", fontWeight = FontWeight.Bold) },
+                                onClick = {
+                                    viewModel.selectLanguage(AppLanguage.ENGLISH)
+                                    showLangMenu = false
+                                },
+                                modifier = Modifier.testTag("lang_select_eng")
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Text("🇹🇭") },
+                                text = { Text("ภาษาไทย (Thai)", fontWeight = FontWeight.Bold) },
+                                onClick = {
+                                    viewModel.selectLanguage(AppLanguage.THAI)
+                                    showLangMenu = false
+                                },
+                                modifier = Modifier.testTag("lang_select_thai")
+                            )
+                        }
+                    }
+
                     // Quick location tag on the right side
                     Box(
                         modifier = Modifier
                             .padding(end = 12.dp)
-                            .size(36.dp)
+                            .size(40.dp)
                             .background(
                                 color = Color(0xFFFFE0B2),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = RoundedCornerShape(20.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -95,7 +148,7 @@ fun MainDashboard(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = "Laos Entity",
                             tint = Color(0xFFE65100),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -120,7 +173,13 @@ fun MainDashboard(
                             contentDescription = "Briefing Slides"
                         )
                     },
-                    label = { Text("Presentation", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    label = { 
+                        Text(
+                            text = TranslationHelper.translate("tab_presentation", selectedLanguage), 
+                            fontSize = 11.sp, 
+                            fontWeight = FontWeight.Bold
+                        ) 
+                    }
                 )
 
                 // Products Item
@@ -134,7 +193,13 @@ fun MainDashboard(
                             contentDescription = "Product Catalog"
                         )
                     },
-                    label = { Text("Products", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    label = { 
+                        Text(
+                            text = TranslationHelper.translate("tab_products", selectedLanguage), 
+                            fontSize = 11.sp, 
+                            fontWeight = FontWeight.Bold
+                        ) 
+                    }
                 )
 
                 // Calculator Item
@@ -148,7 +213,33 @@ fun MainDashboard(
                             contentDescription = "Rewards Simulator"
                         )
                     },
-                    label = { Text("Simulator", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    label = { 
+                        Text(
+                            text = TranslationHelper.translate("tab_simulator", selectedLanguage), 
+                            fontSize = 11.sp, 
+                            fontWeight = FontWeight.Bold
+                        ) 
+                    }
+                )
+
+                // Advisor Item
+                NavigationBarItem(
+                    selected = currentTab == VoltenTab.ADVISOR,
+                    onClick = { viewModel.selectTab(VoltenTab.ADVISOR) },
+                    modifier = Modifier.testTag("tab_button_advisor"),
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = "Jaoyer Advisor"
+                        )
+                    },
+                    label = { 
+                        Text(
+                            text = TranslationHelper.translate("tab_advisor", selectedLanguage), 
+                            fontSize = 11.sp, 
+                            fontWeight = FontWeight.Bold
+                        ) 
+                    }
                 )
 
                 // Chat Item
@@ -162,7 +253,13 @@ fun MainDashboard(
                             contentDescription = "AI Expert Chat"
                         )
                     },
-                    label = { Text("AI Expert", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    label = { 
+                        Text(
+                            text = TranslationHelper.translate("tab_ai_expert", selectedLanguage), 
+                            fontSize = 11.sp, 
+                            fontWeight = FontWeight.Bold
+                        ) 
+                    }
                 )
             }
         }
@@ -177,6 +274,7 @@ fun MainDashboard(
                 VoltenTab.SLIDES -> PresentationScreen(viewModel = viewModel)
                 VoltenTab.PRODUCTS -> ProductCatalogScreen(viewModel = viewModel)
                 VoltenTab.CALCULATOR -> CalculatorScreen(viewModel = viewModel)
+                VoltenTab.ADVISOR -> AdvisorScreen(viewModel = viewModel)
                 VoltenTab.CHAT -> GeminiChatScreen(viewModel = viewModel)
             }
         }

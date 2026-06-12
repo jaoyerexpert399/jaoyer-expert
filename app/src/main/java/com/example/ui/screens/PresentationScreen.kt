@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -28,18 +26,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.VoltenData
-import com.example.data.VoltenSlide
-import com.example.ui.theme.DarkNavy
-import com.example.ui.theme.LuxuryGold
+import com.example.util.AppLanguage
+import com.example.util.TranslationHelper
 import com.example.viewmodel.VoltenViewModel
 
-@OptIn(ExperimentalAnimationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresentationScreen(
     viewModel: VoltenViewModel,
     modifier: Modifier = Modifier
 ) {
     val currentSlideIndex by viewModel.currentSlideIndex.collectAsState()
+    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
     val slides = VoltenData.slides
     val activeSlide = slides[currentSlideIndex]
 
@@ -69,7 +67,7 @@ fun PresentationScreen(
     ) {
         // Topic Categories Picker Row
         Text(
-            text = "PRESENTATION TOPICS / ຫົວຂໍ້ນຳສະເໜີ",
+            text = TranslationHelper.translate("PRESENTATION_TOPICS", selectedLanguage),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -84,6 +82,31 @@ fun PresentationScreen(
         ) {
             items(categories) { cat ->
                 val isSelected = selectedCategory == cat
+                val localizedCatName = when (cat) {
+                    "All" -> TranslationHelper.translate("ALL", selectedLanguage)
+                    "Overview" -> when (selectedLanguage) {
+                        AppLanguage.LAO -> "ພາບລວມ"
+                        AppLanguage.THAI -> "ภาพรวม"
+                        AppLanguage.ENGLISH -> "Overview"
+                    }
+                    "Laos" -> when (selectedLanguage) {
+                        AppLanguage.LAO -> "ຕະຫຼາດລາວ"
+                        AppLanguage.THAI -> "ตลาดลาว"
+                        AppLanguage.ENGLISH -> "Laos"
+                    }
+                    "Products" -> when (selectedLanguage) {
+                        AppLanguage.LAO -> "ຜະລິດຕະພັນ"
+                        AppLanguage.THAI -> "ผลิตภัณฑ์"
+                        AppLanguage.ENGLISH -> "Products"
+                    }
+                    "Business" -> when (selectedLanguage) {
+                        AppLanguage.LAO -> "ທຸລະກິດ"
+                        AppLanguage.THAI -> "ธุรกิจ"
+                        AppLanguage.ENGLISH -> "Business"
+                    }
+                    else -> cat
+                }
+
                 Surface(
                     onClick = {
                         selectedCategory = cat
@@ -96,7 +119,7 @@ fun PresentationScreen(
                     tonalElevation = 2.dp
                 ) {
                     Text(
-                        text = cat,
+                        text = localizedCatName,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         ),
@@ -146,7 +169,7 @@ fun PresentationScreen(
                     }
                     Column {
                         Text(
-                            text = "ACTIVE SLIDE",
+                            text = TranslationHelper.translate("ACTIVE_SLIDE", selectedLanguage),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -192,12 +215,24 @@ fun PresentationScreen(
                     }
                     Column {
                         Text(
-                            text = "LANGUAGE",
+                            text = TranslationHelper.translate("LANGUAGE", selectedLanguage),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFFE65100)
                         )
                         Text(
-                            text = if (isBilingualMode) "Lao Active" else "English Only",
+                            text = if (isBilingualMode) {
+                                when (selectedLanguage) {
+                                    AppLanguage.LAO -> "ແປລາວ ເປີດ"
+                                    AppLanguage.THAI -> "แปลไทย เปิด"
+                                    AppLanguage.ENGLISH -> "Bilingual On"
+                                }
+                            } else {
+                                when (selectedLanguage) {
+                                    AppLanguage.LAO -> "ປິດແປ"
+                                    AppLanguage.THAI -> "ปิดแปล"
+                                    AppLanguage.ENGLISH -> "Standard"
+                                }
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
@@ -268,7 +303,7 @@ fun PresentationScreen(
 
                 // Title Section
                 Text(
-                    text = activeSlide.title,
+                    text = TranslationHelper.getSlideTitle(activeSlide.id, selectedLanguage, activeSlide.title),
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp
@@ -277,7 +312,7 @@ fun PresentationScreen(
                 )
 
                 Text(
-                    text = activeSlide.subtitle,
+                    text = TranslationHelper.getSlideSubtitle(activeSlide.id, selectedLanguage, activeSlide.subtitle),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
@@ -303,8 +338,8 @@ fun PresentationScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                // Lao Translation Box
-                if (isBilingualMode && activeSlide.laotianTranslation.isNotEmpty()) {
+                // Lao Translation Box for Bilingual Distributors (Only display if selected language is NOT Lao, to prevent redundancy)
+                if (isBilingualMode && selectedLanguage != AppLanguage.LAO && activeSlide.laotianTranslation.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Card(
                         colors = CardDefaults.cardColors(
@@ -341,9 +376,15 @@ fun PresentationScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Description Text
+                // Description Text (If native language is Lao, provide direct Lao translation instead of standard description)
+                val slideDesc = if (selectedLanguage == AppLanguage.LAO && activeSlide.laotianTranslation.isNotEmpty()) {
+                    activeSlide.laotianTranslation
+                } else {
+                    activeSlide.description
+                }
+
                 Text(
-                    text = activeSlide.description,
+                    text = slideDesc,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 24.sp
@@ -351,16 +392,17 @@ fun PresentationScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Bullet Points Section
-                if (activeSlide.bullets.isNotEmpty()) {
+                // Bullet Points Section (Localized using TranslationHelper)
+                val localizedBullets = TranslationHelper.getSlideBullets(activeSlide.id, selectedLanguage, activeSlide.bullets)
+                if (localizedBullets.isNotEmpty()) {
                     Text(
-                        text = "Key Takeaways / ຈຸດສຳຄັນ",
+                        text = TranslationHelper.translate("Key Takeaways", selectedLanguage),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
-                    activeSlide.bullets.forEach { bullet ->
+                    localizedBullets.forEach { bullet ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -433,8 +475,8 @@ fun PresentationScreen(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Previous"
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Previous")
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(TranslationHelper.translate("Previous", selectedLanguage))
             }
 
             Button(
@@ -445,8 +487,8 @@ fun PresentationScreen(
                     .padding(start = 8.dp)
                     .testTag("next_slide_button")
             ) {
-                Text("Next")
-                Spacer(modifier = Modifier.width(4.dp))
+                Text(TranslationHelper.translate("Next", selectedLanguage))
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Next"
@@ -468,7 +510,7 @@ fun PresentationScreen(
                 modifier = Modifier.padding(12.dp)
             ) {
                 Text(
-                    text = "Quick Jump to Slide / ເລືອກສະໄລ້ດ່ວນ",
+                    text = TranslationHelper.translate("Quick Jump", selectedLanguage),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)

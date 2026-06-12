@@ -1,17 +1,17 @@
 package com.example.viewmodel
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.VoltenData
-import com.example.data.VoltenProduct
-import com.example.data.VoltenReward
-import com.example.data.VoltenSlide
+import com.example.data.*
 import com.example.network.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -22,10 +22,59 @@ data class ChatMessage(
 )
 
 enum class VoltenTab {
-    SLIDES, PRODUCTS, CALCULATOR, CHAT
+    SLIDES, PRODUCTS, CALCULATOR, ADVISOR, CHAT
 }
 
-class VoltenViewModel : ViewModel() {
+class VoltenViewModel(application: Application) : AndroidViewModel(application) {
+
+    // Room Database integration
+    private val database = HealthProfileDatabase.getDatabase(application)
+    private val profileRepository = ProfileRepository(database.profileDao())
+
+    val profilesStateList: StateFlow<List<UserProfile>> = profileRepository.allProfiles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val scanHistoryStateList: StateFlow<List<ScanHistoryItem>> = profileRepository.allScanHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val businessPlansStateList: StateFlow<List<BusinessPlan>> = profileRepository.allBusinessPlans
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedBusinessPlan = MutableStateFlow<BusinessPlan?>(null)
+    val selectedBusinessPlan: StateFlow<BusinessPlan?> = _selectedBusinessPlan.asStateFlow()
+
+    fun selectBusinessPlan(plan: BusinessPlan?) {
+        _selectedBusinessPlan.value = plan
+    }
+
+    fun upsertBusinessPlan(plan: BusinessPlan) {
+        viewModelScope.launch {
+            val id = profileRepository.saveBusinessPlan(plan)
+            val activeId = if (plan.id == 0) id.toInt() else plan.id
+            val fetched = profileRepository.getBusinessPlanById(activeId)
+            _selectedBusinessPlan.value = fetched
+        }
+    }
+
+    fun deleteBusinessPlan(id: Int) {
+        viewModelScope.launch {
+            profileRepository.deleteBusinessPlan(id)
+            if (_selectedBusinessPlan.value?.id == id) {
+                _selectedBusinessPlan.value = null
+            }
+        }
+    }
+
+    private val _selectedProfile = MutableStateFlow<UserProfile?>(null)
+    val selectedProfile: StateFlow<UserProfile?> = _selectedProfile.asStateFlow()
+
+    // Multi-Language state (supports LAO, ENGLISH, THAI with LAO by default)
+    private val _selectedLanguage = MutableStateFlow(com.example.util.AppLanguage.LAO)
+    val selectedLanguage: StateFlow<com.example.util.AppLanguage> = _selectedLanguage.asStateFlow()
+
+    fun selectLanguage(lang: com.example.util.AppLanguage) {
+        _selectedLanguage.value = lang
+    }
 
     // Tab Navigation
     private val _currentTab = MutableStateFlow(VoltenTab.SLIDES)
@@ -78,6 +127,62 @@ class VoltenViewModel : ViewModel() {
         _selectedRewardGoal.value = VoltenData.rewards.firstOrNull { it.rpRequired == 350 } ?: VoltenData.rewards.first()
         // Check if API key is active
         _apiKeyConfigured.value = GeminiNetwork.getApiKey().isNotEmpty()
+        loadLastActiveProfile()
+    }
+
+    fun loadLastActiveProfile() {
+        viewModelScope.launch {
+            val lastActive = profileRepository.getLastActiveProfile()
+            if (lastActive != null) {
+                _selectedProfile.value = lastActive
+            }
+        }
+    }
+
+    fun selectProfile(profile: UserProfile?) {
+        _selectedProfile.value = profile
+        if (profile != null) {
+            viewModelScope.launch {
+                profileRepository.setProfileActive(profile.id)
+            }
+        }
+    }
+
+    fun upsertProfile(profile: UserProfile) {
+        viewModelScope.launch {
+            val id = profileRepository.saveProfile(profile)
+            val updated = profileRepository.getProfileById(id.toInt())
+            if (updated != null) {
+                _selectedProfile.value = updated
+            }
+        }
+    }
+
+    fun deleteProfile(id: Int) {
+        viewModelScope.launch {
+            profileRepository.deleteProfile(id)
+            if (_selectedProfile.value?.id == id) {
+                _selectedProfile.value = null
+            }
+        }
+    }
+
+    fun addScanHistory(item: ScanHistoryItem) {
+        viewModelScope.launch {
+            profileRepository.saveScanHistory(item)
+        }
+    }
+
+    fun deleteHistoryItem(id: Int) {
+        viewModelScope.launch {
+            profileRepository.deleteHistoryItem(id)
+        }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch {
+            profileRepository.clearHistory()
+        }
     }
 
     fun selectTab(tab: VoltenTab) {
@@ -154,11 +259,29 @@ class VoltenViewModel : ViewModel() {
             1f
         }
 
-        val recruitsText = if (recruits > 1) "$recruits active agents" else "$recruits agent"
-        val status = if (percent >= 1.0f) {
-            "Congratulations! Your team of $recruitsText can successfully unlock your target reward of '${targetGoal?.label}' (Requires ${targetGoal?.rpRequired} RP) fully cash-paid!"
-        } else {
-            "With $recruitsText, you are currently at ${(percent * 100).toInt()}% progress. You need ${(targetGoal?.rpRequired?.minus(computedRp))?.coerceAtLeast(0.0)?.let { String.format("%.1f", it) }} more RP to redeem the '${targetGoal?.label}' without debt!"
+        val status = when (_selectedLanguage.value) {
+            com.example.util.AppLanguage.LAO -> {
+                if (percent >= 1.0f) {
+                    "ຍິນດີນຳ! ທີມງານຕົວແທນ $recruits ຄົນຂອງທ່ານ ສາມາດແລກຮັບຂອງລາງວັນເປົ້າໝາຍ '${targetGoal?.label}' (ຕ້ອງການ ${targetGoal?.rpRequired} RP) ເປັນເງິນສົດເຕັມຈຳນວນ ໂດຍບໍ່ມີໜີ້ສິນ!"
+                } else {
+                    "ດ້ວຍຕົວແທນ $recruits ຄົນ, ທ່ານມີຄວາມຄືບໜ້າ ${(percent * 100).toInt()}%. ທ່ານຕ້ອງການອີກ ${(targetGoal?.rpRequired?.minus(computedRp))?.coerceAtLeast(0.0)?.let { String.format("%.1f", it) }} RP ເພື່ອແລກຮັບ '${targetGoal?.label}' ໂດຍປາສະຈາກໜີ້!"
+                }
+            }
+            com.example.util.AppLanguage.THAI -> {
+                if (percent >= 1.0f) {
+                    "ยินดีด้วย! ทีมงานตัวแทน $recruits คนของคุณ สามารถแลกรับรางวัลเป้าหมาย '${targetGoal?.label}' (ต้องการ ${targetGoal?.rpRequired} RP) เป็นเงินสดเต็มจำนวน โดยไม่มีหนี้สิน!"
+                } else {
+                    "ด้วยตัวแทน $recruits คน, คุณมีความก้าวหน้า ${(percent * 100).toInt()}%. คุณต้องการเพิ่มอีก ${(targetGoal?.rpRequired?.minus(computedRp))?.coerceAtLeast(0.0)?.let { String.format("%.1f", it) }} RP เพื่อแลกรับ '${targetGoal?.label}' โดยปราศจากหนี้!"
+                }
+            }
+            com.example.util.AppLanguage.ENGLISH -> {
+                val recruitsText = if (recruits > 1) "$recruits active agents" else "$recruits agent"
+                if (percent >= 1.0f) {
+                    "Congratulations! Your team of $recruitsText can successfully unlock your target reward of '${targetGoal?.label}' (Requires ${targetGoal?.rpRequired} RP) fully cash-paid!"
+                } else {
+                    "With $recruitsText, you are currently at ${(percent * 100).toInt()}% progress. You need ${(targetGoal?.rpRequired?.minus(computedRp))?.coerceAtLeast(0.0)?.let { String.format("%.1f", it) }} more RP to redeem the '${targetGoal?.label}' without debt!"
+                }
+            }
         }
 
         return SimulatedResult(

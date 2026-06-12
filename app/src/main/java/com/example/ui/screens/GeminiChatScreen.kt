@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.util.AppLanguage
+import com.example.util.TranslationHelper
 import com.example.viewmodel.ChatMessage
 import com.example.viewmodel.VoltenViewModel
 import kotlinx.coroutines.launch
@@ -38,6 +40,7 @@ fun GeminiChatScreen(
     val messages by viewModel.messages.collectAsState()
     val isLoading by viewModel.chatLoading.collectAsState()
     val isApiKeyConfigured by viewModel.apiKeyConfigured.collectAsState()
+    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
 
     var textInput by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -94,13 +97,34 @@ fun GeminiChatScreen(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
+                        val headerTitle = when (selectedLanguage) {
+                            AppLanguage.LAO -> "ທີ່ປຶກສາອັດສະລິຍະ Jaoyer"
+                            AppLanguage.THAI -> "ที่ปรึกษาอัจฉริยะ Jaoyer"
+                            AppLanguage.ENGLISH -> "Jaoyer Volten Expert"
+                        }
+
                         Text(
-                            text = "Jaoyer Volten Expert",
+                            text = headerTitle,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
+
+                        val statusText = if (isApiKeyConfigured) {
+                            when (selectedLanguage) {
+                                AppLanguage.LAO -> "ເຊື່ອມຕໍ່ Gemini AI Active (ENG/LAO)"
+                                AppLanguage.THAI -> "เชื่อมต่อ Gemini AI Active (ENG/THAI)"
+                                AppLanguage.ENGLISH -> "Google Gemini Active (ENG/LAO)"
+                            }
+                        } else {
+                            when (selectedLanguage) {
+                                AppLanguage.LAO -> "ໂໝດທີ່ປຶກສາພາຍໃນ (Offline)"
+                                AppLanguage.THAI -> "โหมดที่ปรึกษาภายใน (Offline)"
+                                AppLanguage.ENGLISH -> "Local Expert Mode"
+                            }
+                        }
+
                         Text(
-                            text = if (isApiKeyConfigured) "Google Gemini Active (ENG/LAO)" else "Local Expert Mode",
+                            text = statusText,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isApiKeyConfigured) Color(0xFF2E7D32) else MaterialTheme.colorScheme.secondary
                         )
@@ -143,8 +167,15 @@ fun GeminiChatScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    
+                    val keyNotice = when (selectedLanguage) {
+                        AppLanguage.LAO -> "ໝາຍເຫດ: ລະບົບກຳລັງເຮັດວຽກໃນໂໝດຖາມ-ຕອບອອບໄລນ໌. ທ່ານສາມາດແກ້ໄຂ API Key ໃນສ່ວນ Secrets ຂອງ AI Studio ເພື່ອເປີດໃຊ້ Gemini AI ຕົວຈິງໄດ້."
+                        AppLanguage.THAI -> "หมายเหตุ: ระบบกำลังทำงานในโหมดถาม-ตอบแบบจำลอง คุณสามารถใส่ API Key ในส่วน Secrets ของ AI Studio เพื่อเปิดใช้ Gemini AI ตัวจริงได้"
+                        AppLanguage.ENGLISH -> "Prototypes notice: Simulated responses enabled. To enable actual server-side live Gemini AI connections, enter your user key inside the AI Studio Secrets panel."
+                    }
+
                     Text(
-                        text = "Prototypes notice: Simulated responses enabled. To enable actual server-side live Gemini AI connections, enter your user key inside the AI Studio Secrets panel.",
+                        text = keyNotice,
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.weight(1f)
@@ -163,7 +194,7 @@ fun GeminiChatScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(messages) { message ->
-                BubbleMessageItem(message)
+                BubbleMessageItem(message, selectedLanguage)
             }
 
             if (isLoading) {
@@ -180,8 +211,15 @@ fun GeminiChatScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
+                        
+                        val analyzingLabel = when (selectedLanguage) {
+                            AppLanguage.LAO -> "ທີ່ປຶກສາ Jaoyer ກຳລັງວິເຄາະ..."
+                            AppLanguage.THAI -> "ที่ปรึกษา Jaoyer กำลังวิเคราะห์..."
+                            AppLanguage.ENGLISH -> "Jaoyer Advisor is analyzing..."
+                        }
+
                         Text(
-                            text = "Jaoyer Advisor is analyzing...",
+                            text = analyzingLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.Gray
                         )
@@ -196,8 +234,14 @@ fun GeminiChatScreen(
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
         ) {
+            val tapQuickQuestionLabel = when (selectedLanguage) {
+                AppLanguage.LAO -> "ເລືອກຄຳຖາມດ່ວນທີ່ໜ້າສົນໃຈ:"
+                AppLanguage.THAI -> "เลือกคำถามด่วนที่น่าสนใจ:"
+                AppLanguage.ENGLISH -> "Tap a Quick Question to Ask:"
+            }
+
             Text(
-                text = "Tap a Quick Question to Ask / ຄຳຖາມດ່ວນ:",
+                text = tapQuickQuestionLabel,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
@@ -209,6 +253,7 @@ fun GeminiChatScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(quickChips) { chip ->
+                    val localizedChip = TranslationHelper.translate(chip, selectedLanguage)
                     Surface(
                         onClick = {
                             viewModel.sendMessage(chip)
@@ -219,7 +264,7 @@ fun GeminiChatScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
-                            text = chip,
+                            text = localizedChip,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -244,10 +289,16 @@ fun GeminiChatScreen(
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val inputPlaceholder = when (selectedLanguage) {
+                    AppLanguage.LAO -> "ຖາມຫຍັງກໍໄດ້ກັບ AI Jaoyer..."
+                    AppLanguage.THAI -> "ถามอะไรก็ได้กับ AI Jaoyer..."
+                    AppLanguage.ENGLISH -> "Ask Jaoyer anything..."
+                }
+
                 OutlinedTextField(
                     value = textInput,
                     onValueChange = { textInput = it },
-                    placeholder = { Text("Ask Jaoyer anything...") },
+                    placeholder = { Text(inputPlaceholder) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("chat_input_text_field"),
@@ -288,7 +339,7 @@ fun GeminiChatScreen(
 }
 
 @Composable
-fun BubbleMessageItem(message: ChatMessage) {
+fun BubbleMessageItem(message: ChatMessage, lang: AppLanguage) {
     val bubbleColor = if (message.isUser) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.surface
 
@@ -308,9 +359,23 @@ fun BubbleMessageItem(message: ChatMessage) {
             .padding(vertical = 4.dp),
         horizontalAlignment = align
     ) {
+        val senderLabel = if (message.isUser) {
+            when (lang) {
+                AppLanguage.LAO -> "ທ່ານ (User)"
+                AppLanguage.THAI -> "คุณ (User)"
+                AppLanguage.ENGLISH -> "You"
+            }
+        } else {
+            when (lang) {
+                AppLanguage.LAO -> "ທີ່ປຶກສາ Jaoyer"
+                AppLanguage.THAI -> "ที่ปรึกษา Jaoyer"
+                AppLanguage.ENGLISH -> "Jaoyer Advisor"
+            }
+        }
+
         // Label indicating sender
         Text(
-            text = if (message.isUser) "You / ທ່ານ" else "Jaoyer Expert / ທີ່ປຶກສາ",
+            text = senderLabel,
             style = MaterialTheme.typography.labelSmall,
             color = Color.Gray,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp)
