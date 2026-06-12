@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -258,7 +259,9 @@ fun GeminiChatScreen(
                         onClick = {
                             viewModel.sendMessage(chip)
                         },
-                        modifier = Modifier.testTag("quick_chip_$chip"),
+                        modifier = Modifier
+                            .testTag("quick_chip_$chip")
+                            .heightIn(min = 40.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -267,7 +270,7 @@ fun GeminiChatScreen(
                             text = localizedChip,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
                 }
@@ -317,7 +320,7 @@ fun GeminiChatScreen(
                         }
                     },
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(
                             if (textInput.isBlank()) MaterialTheme.colorScheme.surfaceVariant
@@ -340,14 +343,21 @@ fun GeminiChatScreen(
 
 @Composable
 fun BubbleMessageItem(message: ChatMessage, lang: AppLanguage) {
-    val bubbleColor = if (message.isUser) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.surface
+    val isUser = message.isUser
+    val bubbleColor = if (isUser) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    }
 
-    val textColor = if (message.isUser) MaterialTheme.colorScheme.onPrimary
-    else MaterialTheme.colorScheme.onSurface
+    val textColor = if (isUser) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
-    val align = if (message.isUser) Alignment.End else Alignment.Start
-    val bubbleShape = if (message.isUser) {
+    val align = if (isUser) Alignment.End else Alignment.Start
+    val bubbleShape = if (isUser) {
         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp)
     } else {
         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 20.dp)
@@ -359,7 +369,7 @@ fun BubbleMessageItem(message: ChatMessage, lang: AppLanguage) {
             .padding(vertical = 4.dp),
         horizontalAlignment = align
     ) {
-        val senderLabel = if (message.isUser) {
+        val senderLabel = if (isUser) {
             when (lang) {
                 AppLanguage.LAO -> "ທ່ານ (User)"
                 AppLanguage.THAI -> "คุณ (User)"
@@ -374,12 +384,23 @@ fun BubbleMessageItem(message: ChatMessage, lang: AppLanguage) {
         }
 
         // Label indicating sender
-        Text(
-            text = senderLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.Gray,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp)
+        ) {
+            Icon(
+                imageVector = if (isUser) Icons.Default.Person else Icons.Default.SmartToy,
+                contentDescription = null,
+                tint = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = senderLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+        }
 
         // Bubble Box
         Box(
@@ -388,19 +409,17 @@ fun BubbleMessageItem(message: ChatMessage, lang: AppLanguage) {
                 .clip(bubbleShape)
                 .background(bubbleColor)
                 .then(
-                    if (!message.isUser) Modifier.background(
-                        color = MaterialTheme.colorScheme.surface,
+                    if (!isUser) Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
                         shape = bubbleShape
-                    ).background(
-                        color = Color.Transparent
-                    )
-                    else Modifier
+                    ) else Modifier
                 )
-                .padding(12.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(
                 text = message.text,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                 color = textColor
             )
         }
